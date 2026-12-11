@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="G1600 - Isotope Anemometer: A hard physics puzzle game set inside cyclotron containment rings." />
+  <title>G1600 — Isotope Anemometer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <main class="viewport-stage" aria-label="Isotope Anemometer Game Viewport">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Isotope Anemometer Canvas"></canvas>
+
+      <button id="hud-pause-btn" type="button" class="hud-pause-btn hidden" aria-label="Pause Game">
+        ❚❚ PAUSE
+      </button>
+
+      <!-- Main Menu Overlay -->
+      <section id="menu-overlay" class="overlay-screen" aria-label="Main Menu">
+        <div class="menu-panel" data-menu-panel="home">
+          <div class="sci-badge">CYCLOTRON CALIBRATION PROTOCOL // ID: G1600</div>
+          <h1 class="game-title">ISOTOPE<span>ANEMOMETER</span></h1>
+          <p class="game-subtitle">
+            Harmonize cup rotor angles across thermal containment rings while evading decaying isotope trails.
+          </p>
+          <nav class="menu-actions" aria-label="Primary Navigation">
+            <button id="btn-play" type="button" class="sci-btn sci-btn--primary">LAUNCH CALIBRATION</button>
+            <button id="btn-levels" type="button" class="sci-btn">SECTOR SELECT</button>
+            <button id="btn-howto" type="button" class="sci-btn">FIELD MANUAL</button>
+            <button id="btn-settings" type="button" class="sci-btn">SYSTEM SETTINGS</button>
+          </nav>
+          <p class="menu-footer-note">HTML5 Canvas • Angle-Driven Wind Physics • 5 Containment Sectors</p>
+        </div>
+
+        <div class="menu-panel menu-panel--wide hidden" data-menu-panel="levels">
+          <div class="panel-header">
+            <div>
+              <div class="sci-badge">CHAMBER DIRECTORY</div>
+              <h2 class="panel-title">SECTOR SELECTION</h2>
+            </div>
+            <button type="button" class="sci-btn sci-btn--small" data-menu-back>← BACK</button>
+          </div>
+          <div id="level-select-grid" class="level-grid"></div>
+        </div>
+
+        <div class="menu-panel menu-panel--wide hidden" data-menu-panel="howto">
+          <div class="panel-header">
+            <div>
+              <div class="sci-badge">OPERATOR BRIEFING</div>
+              <h2 class="panel-title">HOW TO PLAY</h2>
+            </div>
+            <button type="button" class="sci-btn sci-btn--small" data-menu-back>← BACK</button>
+          </div>
+          <div class="howto-grid">
+            <div class="howto-card">
+              <h3>1. MOVEMENT &amp; INTERACTION</h3>
+              <p>Move the maintenance robot with <strong>WASD</strong> or <strong>Arrow Keys</strong> (or virtual joystick on touch devices). Approach an anemometer tower and press <strong>E</strong> to engage its rotor dial.</p>
+            </div>
+            <div class="howto-card">
+              <h3>2. ROTOR CALIBRATION</h3>
+              <p>Rotate the cup rotor with <strong>Q</strong> (anticlockwise) and <strong>R</strong> (clockwise). Hold <strong>Shift</strong> for fine precision, or drag around the tower's circular gauge with your mouse.</p>
+            </div>
+            <div class="howto-card">
+              <h3>3. WIND PHYSICS &amp; CYCLES</h3>
+              <p>Wind speed follows <code>windSpeed = baseWind × angleEfficiency × thermalMultiplier</code>. Orange <strong>Expansion</strong> raises speed; Blue <strong>Contraction</strong> lowers speed. Equalize all towers within tolerance!</p>
+            </div>
+            <div class="howto-card">
+              <h3>4. ISOTOPE HAZARDS</h3>
+              <p>Watch for dashed warning lines before purple <strong>decaying particle trails</strong> activate. You have <strong>3 Energy</strong> cells — avoid active trails and equalize every tower before time runs out.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="menu-panel hidden" data-menu-panel="settings">
+          <div class="panel-header">
+            <div>
+              <div class="sci-badge">CONFIGURATION</div>
+              <h2 class="panel-title">SYSTEM SETTINGS</h2>
+            </div>
+            <button type="button" class="sci-btn sci-btn--small" data-menu-back>← BACK</button>
+          </div>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span>Master Audio Volume (<strong id="setting-volume-value">70%</strong>)</span>
+              <input id="setting-volume" type="range" min="0" max="100" value="70" />
+            </label>
+            <label class="setting-row">
+              <span>Mute All Sound Effects</span>
+              <input id="setting-mute" type="checkbox" />
+            </label>
+            <label class="setting-row">
+              <span>Mobile Touch Controls</span>
+              <select id="setting-touch">
+                <option value="auto">Auto Detect</option>
+                <option value="on">Always Show</option>
+                <option value="off">Always Hide</option>
+              </select>
+            </label>
+            <div class="setting-row setting-row--actions">
+              <button id="btn-fullscreen" type="button" class="sci-btn sci-btn--small">TOGGLE FULLSCREEN</button>
+              <button id="btn-reset-progress" type="button" class="sci-btn sci-btn--danger sci-btn--small">RESET SAVE DATA</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Gameplay State Overlays (Pause / Level Complete / Game Over / Victory) -->
+      <section id="state-overlay" class="overlay-screen hidden" aria-label="Game Status Dialog">
+        <!-- Pause Panel -->
+        <div class="menu-panel hidden" data-state-panel="pause">
+          <div class="sci-badge" id="pause-sector-label">SECTOR 01</div>
+          <h2 class="panel-title">CALIBRATION PAUSED</h2>
+          <p class="game-subtitle">Cyclotron timers and thermal cycles are suspended.</p>
+          <div class="menu-actions">
+            <button id="btn-resume" type="button" class="sci-btn sci-btn--primary">RESUME</button>
+            <button type="button" class="sci-btn" data-action-restart>RESTART SECTOR [R]</button>
+            <button type="button" class="sci-btn" data-action-menu>RETURN TO MENU</button>
+          </div>
+        </div>
+
+        <!-- Level Complete Panel -->
+        <div class="menu-panel hidden" data-state-panel="complete">
+          <div class="sci-badge" id="complete-sector-label">SECTOR STABILIZED</div>
+          <h2 class="panel-title">CALIBRATION COMPLETE</h2>
+          <div id="complete-stars" class="result-stars"></div>
+          <div class="score-breakdown">
+            <div class="score-row"><span>Base Completion</span><strong id="complete-base">0</strong></div>
+            <div class="score-row"><span>Time Bonus</span><strong id="complete-time">0</strong></div>
+            <div class="score-row"><span>Energy Preservation</span><strong id="complete-energy">0</strong></div>
+            <div class="score-row"><span>Alignment Accuracy</span><strong id="complete-accuracy">0</strong></div>
+            <div class="score-row score-row--total"><span>SECTOR SCORE</span><strong id="complete-total">0</strong></div>
+          </div>
+          <div class="menu-actions">
+            <button id="btn-next-level" type="button" class="sci-btn sci-btn--primary">NEXT SECTOR →</button>
+            <button type="button" class="sci-btn" data-action-restart>REPLAY SECTOR</button>
+            <button type="button" class="sci-btn" data-action-menu>MAIN MENU</button>
+          </div>
+        </div>
+
+        <!-- Game Over Panel -->
+        <div class="menu-panel hidden" data-state-panel="gameover">
+          <div class="sci-badge" id="gameover-sector-label">CONTAINMENT FAILURE</div>
+          <h2 class="panel-title panel-title--danger">CALIBRATION FAILED</h2>
+          <p id="gameover-reason" class="game-subtitle">Sector calibration interrupted.</p>
+          <div class="menu-actions">
+            <button type="button" class="sci-btn sci-btn--primary" data-action-restart>INSTANT RESTART [R]</button>
+            <button type="button" class="sci-btn" data-action-menu>MAIN MENU</button>
+          </div>
+        </div>
+
+        <!-- Final Victory Panel -->
+        <div class="menu-panel hidden" data-state-panel="victory">
+          <div class="sci-badge">ALL 5 SECTORS EQUALIZED</div>
+          <h2 class="panel-title panel-title--victory">CYCLOTRON HARMONIZED</h2>
+          <p id="victory-sector-note" class="game-subtitle">Isotope Overload neutralized.</p>
+          <div id="victory-stars" class="result-stars"></div>
+          <div class="score-breakdown">
+            <div class="score-row"><span>Sector 05 Score</span><strong id="victory-level-score">0</strong></div>
+            <div class="score-row"><span>Total Stars Earned</span><strong id="victory-stars-total">0 / 15 ★</strong></div>
+            <div class="score-row score-row--total"><span>CAMPAIGN SCORE</span><strong id="victory-campaign-score">0</strong></div>
+          </div>
+          <div class="menu-actions">
+            <button type="button" class="sci-btn sci-btn--primary" data-action-menu>RETURN TO COMMAND MENU</button>
+            <button type="button" class="sci-btn" data-action-restart>REPLAY SECTOR 05</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mobile Touch Controls Overlay -->
+      <div id="mobile-controls" class="mobile-controls hidden" aria-label="Touch Controls">
+        <button id="touch-btn-pause" type="button" class="touch-pill touch-pill--pause">❚❚</button>
+        <div id="touch-joystick" class="touch-joystick" aria-label="Movement Joystick">
+          <div id="touch-knob" class="touch-knob"></div>
+        </div>
+        <div class="touch-actions">
+          <div class="touch-row">
+            <button id="touch-btn-q" type="button" class="touch-btn">Q ⟲</button>
+            <button id="touch-btn-r" type="button" class="touch-btn">R ⟳</button>
+          </div>
+          <div class="touch-row">
+            <button id="touch-btn-fine" type="button" class="touch-btn touch-btn--small">FINE</button>
+            <button id="touch-btn-e" type="button" class="touch-btn touch-btn--accent">E ENGAGE</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
